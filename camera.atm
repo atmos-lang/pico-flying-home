@@ -1,0 +1,207 @@
+;; Camera module
+;; Port of ICamera from flying-home-pceu/tools/graphics/camera.ceu
+;;
+;; The camera is a singleton. It holds position, velocity,
+;; scale, and provides draw functions that apply the camera
+;; transform before rendering.
+
+val Vec = require "vec"
+val Kin = require "kinematic"
+val AABB = require "aabb"
+set pico = require "pico"
+
+val W = 640
+val H = 360
+
+val cam = @{
+    kin   = Kin.new(Vec.new(0, 0)),
+    scale = Vec.new(1, 1),
+}
+
+func set_scale_by_size (size) {
+    set cam.scale = Vec.new(W / size.x, H / size.y)
+}
+
+func set_position (pos) {
+    set cam.kin.position = pos
+}
+
+func set_velocity (vel) {
+    set cam.kin.velocity = vel
+}
+
+func get_scale () {
+    cam.scale
+}
+
+func get_size () {
+    Vec.new(
+        W / cam.scale.x,
+        H / cam.scale.y
+    )
+}
+
+func get_position () {
+    cam.kin.position
+}
+
+func get_velocity () {
+    cam.kin.velocity
+}
+
+func get_boundaries_y () {
+    val sz = get_size()
+    val pos = get_position()
+    Vec.new(
+        pos.y + (sz.y / 2),
+        pos.y - (sz.y / 2)
+    )
+}
+
+func get_boundaries_x () {
+    val sz = get_size()
+    val pos = get_position()
+    Vec.new(
+        pos.x - (sz.x / 2),
+        pos.x + (sz.x / 2)
+    )
+}
+
+func on_screen (position, size) {
+    val hs = Vec.mult_sca(size, 0.5)
+    val cam_hs = Vec.mult_sca(get_size(), 0.5)
+    val pos = get_position()
+    if math.abs(position.x - pos.x) > (hs.x + cam_hs.x) {
+        false
+    } else {
+        if math.abs(position.y - pos.y) > (hs.y + cam_hs.y) {
+            false
+        } else {
+            true
+        }
+    }
+}
+
+func update (dt) {
+    Kin.update_position(cam.kin, dt)
+}
+
+;; Draw an image with camera transform.
+;; quad: @{ image, offset, frames, frame }
+;; x,y: world position (center)
+;; sx,sy: scale (negative = flip)
+;; rot: rotation angle
+;; filter: @{ r, g, b, a } color filter
+func draw_image (quad, x, y, sx, sy, rot, filter) {
+    val ox = quad.offset.x
+    val oy = quad.offset.y
+
+    ;; Compute flip
+    val flip_h = sx < 0
+    val flip_v = sy < 0
+    val asx = math.abs(sx)
+    val asy = math.abs(sy)
+
+    ;; Offset from center to top-left
+    val dx = x - (ox * asx)
+    val dy = y + (oy * asy)
+
+    ;; Apply camera transform
+    val pos = get_position()
+    val scl = get_scale()
+    val fx = (dx - pos.x) * scl.x
+    val fy = (dy - pos.y) * scl.y
+    val fsx = asx * scl.x
+    val fsy = asy * scl.y
+
+    ;; Compute crop for sprite sheet frame
+    val dim = pico.get.image(quad.image)
+    val fw = dim.w / quad.frames
+    val cx = quad.frame * fw
+
+    pico.zet.crop @{
+        x = cx, y = 0,
+        w = fw, h = dim.h,
+    }
+
+    ;; Set color filter
+    if filter {
+        pico.zet.color.draw @{
+            r = filter.r,
+            g = filter.g,
+            b = filter.b,
+        }
+    }
+
+    ;; Flip via negative scale in rect
+    val rx = if flip_h {
+        fx + (fw * fsx / fw)
+    } else {
+        fx
+    }
+    val rw = if flip_h => 0 - fsx => fsx
+    val rh = if flip_v => 0 - fsy => fsy
+
+    pico.output.draw.image(
+        quad.image,
+        @{ '!',
+            x = math.floor(rx + 0.5),
+            y = math.floor(fy + 0.5),
+            w = math.floor(rw + 0.5),
+            h = math.floor(rh + 0.5),
+        }
+    )
+
+    ;; Reset crop
+    pico.zet.crop()
+    pico.zet.color.draw "white"
+}
+
+;; Draw a filled rectangle with camera transform.
+func draw_rect (x, y, sx, sy, ox, oy, filter) {
+    val asx = math.abs(sx)
+    val asy = math.abs(sy)
+    val dx = x - ox
+    val dy = y + oy
+
+    val pos = get_position()
+    val scl = get_scale()
+    val fx = (dx - pos.x) * scl.x
+    val fy = (dy - pos.y) * scl.y
+    val fsx = asx * scl.x
+    val fsy = asy * scl.y
+
+    if filter {
+        pico.zet.color.draw @{
+            r = filter.r,
+            g = filter.g,
+            b = filter.b,
+        }
+    }
+
+    pico.output.draw.rect @{ '!',
+        x = math.floor(fx + 0.5),
+        y = math.floor(fy + 0.5),
+        w = math.floor(fsx + 0.5),
+        h = math.floor(fsy + 0.5),
+    }
+
+    pico.zet.color.draw "white"
+}
+
+@{
+    cam=cam,
+    set_scale_by_size=set_scale_by_size,
+    set_position=set_position,
+    set_velocity=set_velocity,
+    get_scale=get_scale,
+    get_size=get_size,
+    get_position=get_position,
+    get_velocity=get_velocity,
+    get_boundaries_y=get_boundaries_y,
+    get_boundaries_x=get_boundaries_x,
+    on_screen=on_screen,
+    update=update,
+    draw_image=draw_image,
+    draw_rect=draw_rect,
+}

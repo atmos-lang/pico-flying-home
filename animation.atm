@@ -1,0 +1,92 @@
+;; Animation module
+;; Port of IImage_Quad + IAnimation
+;; from flying-home-pceu/tools/graphics/image-quad.ceu
+;; and  flying-home-pceu/tools/graphics/animation.ceu
+
+val Camera = require "camera"
+
+;; Create a sprite sheet quad.
+;; image:  path to the BMP/PNG sprite sheet
+;; offset: @{x,y} anchor offset from top-left
+;; frames: number of frames in the sheet
+func quad (image, offset, frames) {
+    @{
+        image  = image,
+        offset = offset,
+        frames = frames,
+        frame  = 0,
+    }
+}
+
+;; Advance to the next frame.
+;; Returns true if still in cycle, false if cycle completed.
+func next_frame (q) {
+    set q.frame = q.frame + 1
+    if q.frame == q.frames {
+        set q.frame = 0
+        false
+    } else {
+        true
+    }
+}
+
+;; Create an animation descriptor.
+;; q:   quad (from `quad()`)
+;; fps: frames per second
+func new (q, fps) {
+    @{
+        quad = q,
+        fps  = fps,
+    }
+}
+
+;; Play one full animation cycle.
+;; Draws each frame at the given fps, then terminates.
+;; anim:      animation descriptor (from `new()`)
+;; pos:       @{x,y} reference to world position
+;; scale:     @{x,y} reference to scale
+;; rot_angle: rotation angle value
+;; filter:    @{r,g,b,a} color filter
+func play (anim, pos, scale, rot_angle, filter) {
+    val q = quad(
+        anim.quad.image,
+        anim.quad.offset,
+        anim.quad.frames
+    )
+    val ms = 1000 / anim.fps
+    par_or {
+        every @.ms {
+            if !next_frame(q) {
+                break()
+            }
+        }
+    } with {
+        every :draw {
+            Camera.draw_image(
+                q,
+                pos.x, pos.y,
+                scale.x, scale.y,
+                rot_angle,
+                filter
+            )
+        }
+    }
+}
+
+;; Continuously cycle through frames (never terminates).
+;; q:   quad
+;; fps: frames per second
+func cycle (q, fps) {
+    val ms = 1000 / fps
+    every @.ms {
+        next_frame(q)
+    }
+}
+
+@{
+    quad=quad,
+    next_frame=next_frame,
+    new=new,
+    play=play,
+    cycle=cycle,
+}
