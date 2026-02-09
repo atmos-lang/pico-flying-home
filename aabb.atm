@@ -1,0 +1,74 @@
+;; AABB (Axis-Aligned Bounding Box) module
+;; Port of IAABBox from flying-home-pceu/objects/aabb.ceu
+
+val Vec = require "vec"
+
+func new (center, half_size) {
+    @{
+        center    = center,
+        half_size = half_size,
+        scale     = Vec.new(1, 1),
+        rot_angle = 0,
+    }
+}
+
+func get_half_size (aabb) {
+    Vec.mult_vec(aabb.half_size, Vec.vabs(aabb.scale))
+}
+
+func get_size (aabb) {
+    Vec.mult_sca(get_half_size(aabb), 2)
+}
+
+func overlaps (a, b) {
+    val a_hs = get_half_size(a)
+    val b_hs = get_half_size(b)
+    val dx = math.abs(a.center.x - b.center.x)
+    val dy = math.abs(a.center.y - b.center.y)
+    if (dx > (a_hs.x + b_hs.x)) {
+        false
+    } else {
+        if (dy > (a_hs.y + b_hs.y)) {
+            false
+        } else {
+            true
+        }
+    }
+}
+
+;; Returns (overlapping?, overlap_vector)
+func overlaps_signed (a, b) {
+    val a_hs = get_half_size(a)
+    val b_hs = get_half_size(b)
+    val no_overlap = (
+        (a_hs.x == 0) || (a_hs.y == 0) ||
+        (b_hs.x == 0) || (b_hs.y == 0) ||
+        (math.abs(a.center.x - b.center.x)
+            > (a_hs.x + b_hs.x)) ||
+        (math.abs(a.center.y - b.center.y)
+            > (a_hs.y + b_hs.y))
+    )
+    if no_overlap {
+        false, Vec.new(0, 0)
+    } else {
+        val ox = (
+            Vec.signed(a.center.x - b.center.x) *
+            ((a_hs.x + b_hs.x) -
+                math.abs(a.center.x - b.center.x))
+        )
+        val oy = (
+            Vec.signed(a.center.y - b.center.y) *
+            ((a_hs.y + b_hs.y) -
+                math.abs(a.center.y - b.center.y))
+        )
+        true, Vec.new(ox, oy)
+    }
+}
+
+@{
+    new=new,
+    get_half_size=get_half_size,
+    get_size=get_size,
+    overlaps=overlaps,
+    overlaps_signed=overlaps_signed,
+}

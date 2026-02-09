@@ -1,0 +1,26 @@
+;; Boundaries module
+;; Port of IBoundaries
+;; from flying-home-pceu/components/boundaries.ceu
+
+func bound () {
+    @{
+        bound_top    = true,
+        bound_bottom = true,
+        bound_left   = true,
+        bound_right  = true,
+    }
+}
+
+func unbound () {
+    @{
+        bound_top    = false,
+        bound_bottom = false,
+        bound_left   = false,
+        bound_right  = false,
+    }
+}
+
+@{
+    bound=bound,
+    unbound=unbound,
+}
