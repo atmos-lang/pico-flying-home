@@ -1,0 +1,110 @@
+;; Vector math module
+;; Port of IVector from flying-home-pceu/objects/vector.ceu
+
+func new (x, y) {
+    @{ x=x, y=y }
+}
+
+func add (a, b) {
+    @{ x=(a.x + b.x), y=(a.y + b.y) }
+}
+
+func sub (a, b) {
+    @{ x=(a.x - b.x), y=(a.y - b.y) }
+}
+
+func mult_sca (v, s) {
+    @{ x=(v.x * s), y=(v.y * s) }
+}
+
+func mult_vec (a, b) {
+    @{ x=(a.x * b.x), y=(a.y * b.y) }
+}
+
+func div_sca (v, s) {
+    @{ x=(v.x / s), y=(v.y / s) }
+}
+
+func vabs (v) {
+    @{ x=math.abs(v.x), y=math.abs(v.y) }
+}
+
+func round (v) {
+    val r = math.floor
+    @{ x=r(v.x + 0.5), y=r(v.y + 0.5) }
+}
+
+func round2 (v, d) {
+    val r = math.floor
+    @{
+        x = r((v.x * d) + 0.5) / d,
+        y = r((v.y * d) + 0.5) / d,
+    }
+}
+
+func length (v) {
+    math.sqrt((v.x * v.x) + (v.y * v.y))
+}
+
+func normalize (v) {
+    val len = length(v)
+    if len == 0 {
+        @{ x=0, y=0 }
+    } else {
+        @{ x=(v.x / len), y=(v.y / len) }
+    }
+}
+
+func components (start_pos, target) {
+    val dx = target.x - start_pos.x
+    val dy = target.y - start_pos.y
+    val angle = math.atan(dy, dx)
+    @{ x=math.cos(angle), y=math.sin(angle) }
+}
+
+func rotate (v, angle) {
+    val mod = math.sqrt((v.x * v.x) + (v.y * v.y))
+    @{
+        x = mod * math.cos(angle),
+        y = mod * math.sin(angle),
+    }
+}
+
+func from_angle (angle) {
+    @{ x=math.cos(angle), y=math.sin(angle) }
+}
+
+func to_angle (v) {
+    math.atan(v.y, v.x)
+}
+
+func lerp (v_end, v_start, perc) {
+    val d = sub(v_end, v_start)
+    val scaled = mult_sca(d, perc)
+    add(scaled, v_start)
+}
+
+func signed (value) {
+    if value < 0 => -1 => 1
+}
+
+func add_limit (init, value, limit) {
+    ifs {
+        (init < limit) && ((init + value) > limit) => limit
+        (init > limit) && ((init + value) < limit) => limit
+        init == limit => limit
+        else => init + value
+    }
+}
+
+@{
+    new=new, add=add, sub=sub,
+    mult_sca=mult_sca, mult_vec=mult_vec,
+    div_sca=div_sca, vabs=vabs,
+    round=round, round2=round2,
+    length=length, normalize=normalize,
+    components=components, rotate=rotate,
+    from_angle=from_angle, to_angle=to_angle,
+    lerp=lerp, signed=signed,
+    add_limit=add_limit,
+}

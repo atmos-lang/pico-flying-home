@@ -1,0 +1,94 @@
+;; Kinematic + Steering module
+;; Port of IKinematic_Component and ISteering_Component
+;; from flying-home-pceu/components/kinematic-steering.ceu
+
+val Vec = require "vec"
+
+;; Kinematic component constructor
+func new (position) {
+    @{
+        position     = position,
+        old_position = Vec.new(position.x, position.y),
+        acceleration = Vec.new(0, 0),
+        orientation  = 0,
+        velocity     = Vec.new(0, 0),
+        rotation     = 0,
+        drag         = 0.75,
+    }
+}
+
+;; Steering component constructor
+func steering (linear, angular) {
+    @{
+        linear  = linear  ?? Vec.new(0, 0),
+        angular = angular ?? 0,
+    }
+}
+
+;; Update velocity based on steering and drag
+func update_velocity (kin, steer, dt) {
+    val scaled = Vec.mult_sca(steer.linear, dt / 1000)
+    val v = Vec.add(kin.velocity, scaled)
+    val dragged = Vec.mult_sca(v, kin.drag)
+    set kin.velocity = dragged
+}
+
+;; Update Y position based on velocity
+func update_y (kin, dt) {
+    set kin.old_position.y = kin.position.y
+    val delta = Vec.mult_sca(kin.velocity, dt / 1000)
+    set kin.position.y = kin.position.y + delta.y
+}
+
+;; Update X position based on velocity
+func update_x (kin, dt) {
+    set kin.old_position.x = kin.position.x
+    val delta = Vec.mult_sca(kin.velocity, dt / 1000)
+    set kin.position.x = kin.position.x + delta.x
+}
+
+;; Update both X and Y position
+func update_position (kin, dt) {
+    update_y(kin, dt)
+    update_x(kin, dt)
+}
+
+;; Steering: seek a target position
+func seek (character, target) {
+    val dir = Vec.sub(target, character.position)
+    val norm = Vec.normalize(dir)
+    val linear = Vec.mult_vec(norm, character.acceleration)
+    steering(linear, 0)
+}
+
+;; Steering: arrive at a target (slow down near it)
+func arrive (character, target, target_radius,
+             slow_radius) {
+    val dir = Vec.sub(target, character.position)
+    val dist = Vec.length(dir)
+    if dist < target_radius {
+        steering(nil, nil)
+    } else {
+        val acc = if dist > slow_radius {
+            character.acceleration
+        } else {
+            Vec.mult_sca(
+                character.acceleration,
+                dist / slow_radius
+            )
+        }
+        val linear = Vec.mult_vec(acc, Vec.normalize(dir))
+        steering(linear, 0)
+    }
+}
+
+@{
+    new=new,
+    steering=steering,
+    update_velocity=update_velocity,
+    update_y=update_y,
+    update_x=update_x,
+    update_position=update_position,
+    seek=seek,
+    arrive=arrive,
+}
