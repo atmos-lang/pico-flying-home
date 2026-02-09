@@ -1,0 +1,159 @@
+;; Background module
+;; Port of background.ceu, blue-sky-bg.ceu, temple-bg.ceu
+;; from flying-home-pceu/scene-objs/backgrounds/
+
+val Vec = require "vec"
+val AABB = require "aabb"
+val Kin = require "kinematic"
+val Camera = require "camera"
+val Anim = require "animation"
+
+;; A scrolling background image.
+;; Draws when on screen, updates position via kinematic.
+;; Terminates when it scrolls off screen.
+func Background_Image (bg) {
+    par_or {
+        ;; Wait until on screen
+        val sz = AABB.get_size(bg.aabb)
+        every _,ms in :clock {
+            if Camera.on_screen(bg.kin.position, sz) {
+                break()
+            }
+        }
+        ;; Draw while on screen
+        every :draw {
+            val q = bg.quad
+            Camera.draw_image(
+                q,
+                bg.kin.position.x,
+                bg.kin.position.y,
+                bg.aabb.scale.x,
+                bg.aabb.scale.y,
+                bg.aabb.rot_angle,
+                bg.filter
+            )
+            val sz = AABB.get_size(bg.aabb)
+            if !Camera.on_screen(bg.kin.position, sz) {
+                break()
+            }
+        }
+    } with {
+        every _,ms in :clock {
+            Kin.update_position(bg.kin, ms)
+        }
+    }
+}
+
+;; Create a background object.
+func new_bg (image, size, offset, velocity, filter) {
+    val q = Anim.quad(image, offset, 1)
+    val pos = Camera.get_position()
+    val kin = Kin.new(Vec.new(pos.x, pos.y))
+    set kin.velocity = velocity
+    set kin.drag = 1
+    val aabb = AABB.new(
+        Vec.new(pos.x, pos.y),
+        Vec.mult_sca(size, 0.5)
+    )
+    @{
+        quad   = q,
+        kin    = kin,
+        aabb   = aabb,
+        filter = filter ?? @{ r=255, g=255, b=255, a=255 },
+    }
+}
+
+;; Clone a background, offset by its width.
+func clone_offset (bg, dx) {
+    val sz = AABB.get_size(bg.aabb)
+    val new_kin = Kin.new(Vec.new(
+        bg.kin.position.x + dx,
+        bg.kin.position.y
+    ))
+    set new_kin.velocity = Vec.new(
+        bg.kin.velocity.x,
+        bg.kin.velocity.y
+    )
+    set new_kin.drag = 1
+    val new_aabb = AABB.new(
+        Vec.new(
+            bg.kin.position.x + dx,
+            bg.kin.position.y
+        ),
+        Vec.new(bg.aabb.half_size.x, bg.aabb.half_size.y)
+    )
+    set new_aabb.scale = Vec.new(
+        bg.aabb.scale.x,
+        bg.aabb.scale.y
+    )
+    @{
+        quad   = bg.quad,
+        kin    = new_kin,
+        aabb   = new_aabb,
+        filter = bg.filter,
+    }
+}
+
+;; Scrolling loop for one background strip.
+;; Plays Background_Image, then repositions by 2x width.
+func bg_loop (bg) {
+    loop {
+        Background_Image(bg)
+        val sz = AABB.get_size(bg.aabb)
+        set bg.kin.position.x =
+            bg.kin.position.x + (sz.x * 2)
+    }
+}
+
+;; Blue sky background (two strips, scrolling right).
+func Blue_Sky (map) {
+    val size = Vec.new(512, 288)
+    val offset = Vec.mult_sca(size, 0.5)
+    val velocity = Vec.new(10, 0)
+
+    val bg1 = new_bg(
+        "assets/img/background/sky-bg.bmp",
+        size, offset, velocity, nil
+    )
+    val bg2 = clone_offset(bg1, AABB.get_size(bg1.aabb).x - 1)
+    set bg2.aabb.scale.y = bg2.aabb.scale.y * -1
+
+    par {
+        bg_loop(bg1)
+    } with {
+        bg_loop(bg2)
+    }
+}
+
+;; Temple background (two strips, static until camera moves).
+func Temple (map) {
+    val size = Vec.new(320, 160)
+    val offset = Vec.mult_sca(size, 0.5)
+    val velocity = Vec.new(0, 0)
+    val filter = @{ r=215, g=215, b=215, a=255 }
+
+    val bg1 = new_bg(
+        "assets/img/background/temple-bg.bmp",
+        size, offset, velocity, filter
+    )
+    val bg2 = clone_offset(
+        bg1,
+        AABB.get_size(bg1.aabb).x
+    )
+    set bg2.filter = filter
+
+    par {
+        bg_loop(bg1)
+    } with {
+        bg_loop(bg2)
+    }
+}
+
+@{
+    new_bg=new_bg,
+    clone_offset=clone_offset,
+    Background_Image=Background_Image,
+    bg_loop=bg_loop,
+    Blue_Sky=Blue_Sky,
+    Temple=Temple,
+}
