@@ -1,0 +1,15 @@
+require "atmos.env.pico"
+set pico = require "pico"
+
+pico.zet.title "Flying Home"
+val dim = @{'!', w=640, h=360}
+pico.zet.view @{ window=dim, world=dim }
+pico.zet.color.clear @{ r=128, g=205, b=225 }
+
+;; Test: draw a BMP sprite to verify format works
+every :draw {
+    pico.output.draw.image(
+        "assets/img/actors/walker/walker-move-glide.bmp",
+        @{'!', x=320, y=180}
+    )
+}
